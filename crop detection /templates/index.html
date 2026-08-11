@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgriSmart | AI Dashboard</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+    
+    <style>
+        :root {
+            --neon-green: #39ff14;
+            --dark-bg: #050505;
+            --card-bg: rgba(15, 15, 15, 0.9);
+            --error-red: #ff3131;
+        }
+
+        body {
+            background: var(--dark-bg);
+            color: white;
+            font-family: 'Poppins', sans-serif;
+            background-image: radial-gradient(circle at 50% 50%, #112211 0%, #050505 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header-container {
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid #222;
+        }
+
+        .navbar-brand-neon {
+            font-family: 'Orbitron', sans-serif;
+            color: var(--neon-green);
+            text-shadow: 0 0 10px rgba(57, 255, 20, 0.4);
+            font-size: clamp(1.2rem, 4vw, 1.6rem);
+        }
+
+        .panel-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            border-radius: 25px;
+            padding: clamp(20px, 5vw, 40px);
+            border: 1px solid rgba(57, 255, 20, 0.15);
+            box-shadow: 0 15px 50px rgba(0, 0, 0, 0.8);
+            margin-bottom: 30px;
+        }
+
+        .neon-text {
+            font-family: 'Orbitron', sans-serif;
+            color: var(--neon-green);
+            text-shadow: 0 0 10px rgba(57, 255, 20, 0.5);
+        }
+
+        .btn-neon {
+            background: transparent;
+            border: 2px solid var(--neon-green);
+            color: var(--neon-green);
+            font-weight: 700;
+            padding: 14px;
+            border-radius: 12px;
+            transition: 0.3s;
+            font-family: 'Orbitron', sans-serif;
+            letter-spacing: 1px;
+        }
+
+        .btn-neon:hover:not(:disabled) {
+            background: var(--neon-green);
+            color: black;
+            box-shadow: 0 0 25px var(--neon-green);
+        }
+
+        .form-control, .form-select {
+            background: #111 !important;
+            border: 1px solid #333 !important;
+            color: white !important;
+            padding: 12px;
+        }
+
+        .input-group-text {
+            background: #1a1a1a !important;
+            border: 1px solid #333 !important;
+            color: #666 !important;
+        }
+
+        .runtime-error {
+            color: var(--error-red);
+            font-size: 0.8rem;
+            margin-top: 8px;
+            display: none;
+            padding: 8px 12px;
+            border-radius: 8px;
+            background: rgba(255, 49, 49, 0.05);
+            border: 1px solid var(--error-red);
+        }
+
+        .location-detector {
+            font-size: 0.75rem;
+            color: var(--neon-green);
+            cursor: pointer;
+            text-decoration: underline;
+            opacity: 0.8;
+        }
+
+        #loader { display: none; }
+
+        body[dir="rtl"] .input-group-text {
+            border-radius: 0 10px 10px 0 !important;
+        }
+
+        #results {
+            background: rgba(20, 20, 20, 0.95);
+            border: 1px solid var(--neon-green);
+            border-radius: 15px;
+            padding: 20px;
+            margin-top: 25px;
+            display: none;
+        }
+
+        .crop-card {
+            border-bottom: 1px solid #222;
+            padding: 12px 0;
+        }
+        .crop-card:last-child { border: none; }
+    </style>
+</head>
+<body>
+
+<nav class="header-container py-3 mb-4">
+    <div class="container d-flex justify-content-between align-items-center">
+        <a href="/" class="text-decoration-none">
+            <h1 class="navbar-brand-neon m-0"><i class="fas fa-leaf me-1"></i> AGRI-SMART</h1>
+        </a>
+        <select id="langSelect" class="form-select w-auto py-1 px-2" style="font-size: 0.85rem;" onchange="updateDashboardLanguage()">
+            <option value="en">EN</option>
+            <option value="ur">اردو</option>
+            <option value="pa">پنجابی</option>
+            <option value="sd">سندھی</option>
+        </select>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-lg-6 col-md-8 col-sm-11" data-aos="fade-up">
+            <div class="panel-card">
+                <h2 class="neon-text h4 mb-4 text-center" id="cropTitle">🌱 AI CROP SUGGESTION</h2>
+
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label class="form-label small mb-0" id="lblCity">Location</label>
+                        <span class="location-detector" onclick="detectUserLocation()"><i class="fas fa-crosshairs"></i> Auto Detect</span>
+                    </div>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="fas fa-map-marker-alt"></i></span>
+                        <select id="cityInput" class="form-select" onchange="validateCity()">
+                            <option value="Karachi">-- Select City --</option>
+                            <option value="Faisalabad">Faisalabad</option>
+                            <option value="Multan">Multan</option>
+                            <option value="Lahore">Lahore</option>
+                            <option value="Sargodha">Sargodha</option>
+                            <option value="Sahiwal">Sahiwal</option>
+                            <option value="Gujranwala">Gujranwala</option>
+                            <option value="Bahawalpur">Bahawalpur</option>
+                            <option value="Rahim Yar Khan">Rahim Yar Khan</option>
+                            <option value="Hyderabad">Hyderabad</option>
+                            <option value="Sukkur">Sukkur</option>
+                            <option value="Larkana">Larkana</option>
+                            <option value="Mirpurkhas">Mirpurkhas</option>
+                            <option value="Nawabshah">Nawabshah</option>
+                            <option value="Karachi (Malir)">Karachi (Malir)</option>
+                            <option value="Peshawar">Peshawar</option>
+                            <option value="Mardan">Mardan</option>
+                            <option value="Swat">Swat</option>
+                            <option value="Quetta">Quetta</option>
+                            <option value="Khuzdar">Khuzdar</option>
+                            <option value="Jafarabad">Jafarabad</option>
+                        </select>
+                    </div>
+                    <div id="cityError" class="runtime-error"></div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small" id="lblSoil">Soil Type</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="fas fa-seedling"></i></span>
+                        <select id="soilInput" class="form-select"></select>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small" id="lblSeason">Season</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="fas fa-sun"></i></span>
+                        <select id="seasonInput" class="form-select"></select>
+                    </div>
+                </div>
+
+                <div class="row mb-3">
+                    <div class="col-4">
+                        <label class="form-label small">N</label>
+                        <input type="number" id="nInput" class="form-control" value="80">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small">P</label>
+                        <input type="number" id="pInput" class="form-control" value="45">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small">K</label>
+                        <input type="number" id="kInput" class="form-control" value="40">
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label small">Soil pH</label>
+                    <input type="number" step="0.1" id="phInput" class="form-control" value="7.2">
+                </div>
+
+                <button class="btn btn-neon w-100" id="btnPredict" onclick="getPrediction()">
+                    <span id="btnText">ANALYZE ENGINE</span>
+                    <div id="loader" class="spinner-border spinner-border-sm ms-2"></div>
+                </button>
+
+                <div id="results">
+                    <h3 class="neon-text h5 mb-3" id="resHeading">✨ Top 5 Recommendations:</h3>
+                    <div id="cropList"></div>
+                </div>
+
+            </div>
+            <p class="text-center text-secondary small opacity-50">Authorized Personnel Only • v2.2</p>
+        </div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+<script>
+    AOS.init({ duration: 800, once: true });
+
+    // Matching exact casing structures from dataset dictionary
+    const citySoilMap = {
+        "faisalabad": ["Loamy", "Silty Loam", "Sandy Loam"],
+        "multan": ["Sandy Loam", "Loamy", "Alluvial"],
+        "lahore": ["Loamy", "Silty Loam"],
+        "sargodha": ["Loamy", "Silty Loam", "Clayey Loam"],
+        "sahiwal": ["Loamy", "Alluvial"],
+        "gujranwala": ["Clayey Loam", "Loamy"],
+        "bahawalpur": ["Sandy Loam", "Desert-Sandy", "Loamy"],
+        "rahim yar khan": ["Sandy Loam", "Loamy", "Alluvial"],
+        "hyderabad": ["Clayey", "Alluvial", "Sandy Loam"],
+        "sukkur": ["Clayey", "Alluvial", "Silty Loam"],
+        "larkana": ["Clayey", "Clay Loam", "Silty Clay"],
+        "mirpurkhas": ["Alluvial", "Loamy", "Clayey", "Sandy Loam"],
+        "nawabshah": ["Loamy", "Alluvial", "Clayey"],
+        "karachi (malir)": ["Sandy Loam", "Arid-Rocky", "Loamy"],
+        "peshawar": ["Silty Loam", "Loamy", "Clayey Loam", "Silty Clay"],
+        "mardan": ["Loamy", "Silty Loam"],
+        "swat": ["Mountainous-Loam", "Silty Loam", "Loamy Sand"],
+        "quetta": ["Arid-Sandy", "Gravelly-Loam", "Gravelly Sandy"],
+        "khuzdar": ["Arid-Sandy", "Stony-Loam", "Sandy Loam"],
+        "jafarabad": ["Clayey", "Alluvial"]
+    };
+
+    const pakCities = Object.keys(citySoilMap);
+
+    const translations = {
+       en: {
+            crop: "🌱 AI CROP SUGGESTION", city: "Location (Pakistan Districts)", soil: "Soil Type", season: "Season",
+            predict: "ANALYZE ENGINE", errCity: "⚠️ Select a registered district from the menu.",
+            seasons: { "Rabi": "Winter (Rabi)", "Kharif": "Summer (Kharif)" }
+        },
+        ur: {
+            crop: "🌱 AI فصل کی تجویز", city: "مقام (پاکستان)", soil: "مٹی کی قسم", season: "موسم",
+            predict: "تجزیہ کریں", errCity: "⚠️ فہرست سے رجسٹرڈ شہر کا انتخاب کریں۔",
+            seasons: { "Rabi": "موسم سرما (ربیع)", "Kharif": "موسم گرما (خریف)" }
+        },
+        sd: {
+            crop: "🌱 AI فصل جي تجويز", city: "جڳهه (پاڪستان جا ضلعا)", soil: "مٽي جو قسم", season: "موسم",
+            predict: "تجزيي انجڻ", errCity: "⚠️ فهرست مان رجسٽرڊ ضلعي جو انتخاب ڪريو.",
+            seasons: { "Rabi": "سيارو (ربيءَ)", "Kharif": "اونهارو (خريف)" }
+        },
+        pa: {
+            crop: "🌱 AI فصلاں دی صلاح", city: "تھاں (پاکستان دے ضلعے)", soil: "مٹی دی قسم", season: "موسم",
+            predict: "اندازہ لاؤ", errCity: "⚠️ لسٹ وچوں رجسٹرڈ ضلعے دی چون کرو۔",
+            seasons: { "Rabi": "سیال (ربیع)", "Kharif": "ہڑہال / چومسا (خریف)" }
+        },
+        bal: {
+            crop: "🌱 AI فسل ءِ صلاح", city: "مھلوک (پاکستان ءِ دمگ)", soil: "مٹی ءِ پیما", season: "موسم",
+            predict: "سوج ءُ پٹ و پول", errCity: "⚠️ رجسٽرڈ بوتگیں دمگاں چہ یکے گچین کن ات۔",
+            seasons: { "Rabi": "سردگ (ربیع)", "Kharif": "آمین / گرماگ (خریف)" }
+        }
+    };
+
+    function validateCity() {
+        const input = document.getElementById("cityInput");
+        const error = document.getElementById("cityError");
+        const lang = document.getElementById("langSelect").value;
+        const t = translations[lang] || translations.en;
+        let val = input.value.trim().toLowerCase();
+
+        if (!val) {
+            error.style.display = "none";
+            input.style.borderColor = "#333";
+            return false;
+        }
+
+        if (pakCities.includes(val)) {
+            error.style.display = "none";
+            input.style.borderColor = "var(--neon-green)";
+            populateDynamicDropdowns();
+            return true;
+        } else {
+            error.style.display = "block";
+            error.innerText = t.errCity;
+            input.style.borderColor = "var(--error-red)";
+            return false;
+        }
+    }
+
+    function populateDynamicDropdowns() {
+        const cityVal = document.getElementById("cityInput").value.trim().toLowerCase();
+        const soilInput = document.getElementById("soilInput");
+        const allowedSoils = citySoilMap[cityVal] || ["Loamy"];
+        soilInput.innerHTML = allowedSoils.map(soil => `<option value="${soil}">${soil}</option>`).join('');
+    }
+
+    function updateDashboardLanguage() {
+        const lang = document.getElementById("langSelect").value;
+        const t = translations[lang] || translations.en;
+
+        document.getElementById("cropTitle").innerText = t.crop;
+        document.getElementById("lblCity").innerText = t.city;
+        document.getElementById("lblSoil").innerText = t.soil;
+        document.getElementById("lblSeason").innerText = t.season;
+        document.getElementById("btnText").innerText = t.predict;
+
+        document.getElementById("seasonInput").innerHTML = Object.entries(t.seasons).map(([k,v]) => `<option value="${k}">${v}</option>`).join('');
+        populateDynamicDropdowns();
+        document.body.style.direction = (['ur', 'sd', 'pa', 'bal'].includes(lang)) ? 'rtl' : 'ltr';
+    }
+
+    async function detectUserLocation() {
+        try {
+            const res = await fetch('https://ipapi.co/json/');
+            const data = await res.json();
+            if (data.city) {
+                // Formatting fallback check against dropdown choices
+                const dropdown = document.getElementById('cityInput');
+                for (let option of dropdown.options) {
+                    if (option.value.toLowerCase() === data.city.toLowerCase()) {
+                        dropdown.value = option.value;
+                        validateCity();
+                        break;
+                    }
+                }
+            }
+        } catch (e) { console.warn("Location Blocked"); }
+    }
+
+    async function getPrediction() {
+        const input = document.getElementById("cityInput");
+        if (!input.value) { 
+            alert("Please select a city first.");
+            return;
+        }
+        
+        if (!validateCity()) return;
+
+        document.getElementById("loader").style.display = "inline-block";
+        document.getElementById("btnPredict").disabled = true;
+        document.getElementById("results").style.display = "none";
+        
+        const rawCity = document.getElementById("cityInput").value.trim();
+
+        const payload = {
+            city: rawCity,
+            soil: document.getElementById("soilInput").value,
+            season: document.getElementById("seasonInput").value,
+            n: parseFloat(document.getElementById("nInput").value),
+            p: parseFloat(document.getElementById("pInput").value),
+            k: parseFloat(document.getElementById("kInput").value),
+            ph: parseFloat(document.getElementById("phInput").value)
+        };
+
+        try {
+            const res = await fetch('http://127.0.0.1:5001/predict', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            
+            if (data.status === "success") {
+                const cropListDiv = document.getElementById('cropList');
+                cropListDiv.innerHTML = '';
+                
+                data.top_5_crops.forEach(c => {
+                    cropListDiv.innerHTML += `
+                        <div class="crop-card">
+                            <div class="d-flex justify-content-between">
+                                <span style="color: var(--neon-green); font-weight: bold;">#${c.rank} ${c.crop}</span>
+                                <span class="badge bg-success">${c.suitability_score} Match</span>
+                            </div>
+                            <div class="small text-secondary mt-1">
+                                <i class="fas fa-tint text-info"></i> ${c.watering_schedule} | 
+                                <i class="fas fa-hourglass-half text-warning"></i> ${c.harvesting_time}
+                            </div>
+                            <div class="small text-white mt-1" style="font-family: 'Orbitron', sans-serif;">
+                                <i class="fas fa-chart-line text-primary"></i> Est. Yield: <span style="color: var(--neon-green);">${c.fao_expected_yield}</span>
+                            </div>
+                        </div>
+                    `;
+                });
+                document.getElementById("results").style.display = "block";
+            } else {
+                alert("Error: " + data.message);
+            }
+        } catch (e) {
+            alert("Engine connection failed. Ensure Flask is up on port 5001.");
+        } finally {
+            document.getElementById("loader").style.display = "none";
+            document.getElementById("btnPredict").disabled = false;
+        }
+    }
+
+    window.onload = () => {
+        updateDashboardLanguage();
+    };
+</script>
+</body>
+</html>
